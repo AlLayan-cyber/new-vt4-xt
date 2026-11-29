@@ -57,6 +57,12 @@ jobs:
           NAME="HaldenVT4-$RUNNER_OS.zip"
           if [ "$RUNNER_OS" = "Windows" ]; then
             powershell -Command "Compress-Archive -Path VST3 -DestinationPath $NAME -Force"
+            # installer: replaces the old plug-in cleanly
+            ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+            [ -f "$ISCC" ] || { choco install innosetup -y --no-progress >/dev/null; }
+            VER=$(grep -m1 -oE 'VERSION [0-9]+\.[0-9]+\.[0-9]+' "$GITHUB_WORKSPACE/CMakeLists.txt" | cut -d' ' -f2)
+            "$ISCC" //Q "//DAppVersion=$VER" "//DSourceDir=$(cygpath -w "$PWD/VST3")" "//O$(cygpath -w "$PWD")" "$(cygpath -w "$GITHUB_WORKSPACE/installer/HaldenVT4.iss")"
+            gh release upload latest "HaldenVT4-Windows-Setup.exe" -R "$GITHUB_REPOSITORY" --clobber
           else
             ditto -c -k --keepParent VST3 vst3.zip && mkdir -p pkg && cp -R VST3 AU pkg/ 2>/dev/null; (cd pkg && ditto -c -k . ../$NAME)
           fi

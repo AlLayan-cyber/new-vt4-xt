@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(HaldenVT4 VERSION 1.1.2 LANGUAGES C CXX)
+project(HaldenVT4 VERSION 1.1.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,8 +36,12 @@ option(VT4_COPY_AFTER_BUILD "Install plugins into the user plugin folders after 
 
 juce_add_plugin(HaldenVT4
     COMPANY_NAME                "Moon Music Label"
-    BUNDLE_ID                   com.moonmusiclabel.haldenvt4
-    PLUGIN_MANUFACTURER_CODE    Moon
+    # Identity codes stay those of the first releases (Hldn / Hvt4): hosts know
+    # the plug-in by them, so projects keep finding it after every update. The
+    # vendor shown in the host is COMPANY_NAME. Builds 1.1.0–1.1.2 used "Moon";
+    # those projects are mapped to this one (VST3 compatibility, PluginProcessor.h).
+    BUNDLE_ID                   com.haldenaudio.vt4
+    PLUGIN_MANUFACTURER_CODE    Hldn
     PLUGIN_CODE                 Hvt4
     FORMATS                     ${VT4_FORMATS}
     PRODUCT_NAME                "Halden VT-4"

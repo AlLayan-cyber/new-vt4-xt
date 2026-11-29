@@ -43,6 +43,18 @@ private:
     int readPos = 0;
 };
 
+// VST3: builds 1.1.0–1.1.2 had the manufacturer code "Moon" and so another
+// class ID. Declaring it compatible lets hosts (Cubase 12+, Nuendo and others
+// that read the VST3 compatibility information) open those projects with this
+// plug-in. Class ID of the JUCE VST3 component: ABCDEF01 9182FAEB <maker> <code>.
+struct VT4VST3Extensions final : public juce::VST3ClientExtensions
+{
+    std::vector<juce::String> getCompatibleClasses() const override
+    {
+        return { "ABCDEF019182FAEB4D6F6F6E48767434" };   // "Moon" "Hvt4"
+    }
+};
+
 class VT4AudioProcessor : public juce::AudioProcessor
 {
     // declared first: destroyed last, so the log sees the whole teardown
@@ -81,6 +93,7 @@ public:
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock&) override;
+    juce::VST3ClientExtensions* getVST3ClientExtensions() override { return &vst3Extensions; }
     void setStateInformation (const void*, int) override;
 
     juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
@@ -89,6 +102,7 @@ public:
     std::shared_ptr<vt4p::UiFlags> flags = std::make_shared<vt4p::UiFlags>();
     juce::AudioProcessorValueTreeState apvts;
     vt4p::ParamPointers pp;
+    VT4VST3Extensions vst3Extensions;
 
     vt4::DeviceParams currentParams() const { return pp.read(); }
 
