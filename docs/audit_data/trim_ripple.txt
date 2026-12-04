@@ -1,0 +1,4 @@
+mode 0: trim min 1.067920344 max 1.067920364 -> wobble 1.67e-07 dB; B+ ripple p-p 0.012 V
+mode 1: trim min 1.067920346 max 1.067920386 -> wobble 3.23e-07 dB; B+ ripple p-p 0.012 V
+mode 2: trim min 1.067920362 max 1.067920424 -> wobble 5.06e-07 dB; B+ ripple p-p 0.012 V
+idle trim 1.067920, under 0.9 FS 60 Hz (BOLD +12): trim range 1.067914..1.067959 (+0.000 dB), B+ idle 300.73 V min 300.48 V (sag 0.26 V)

@@ -1,0 +1,24 @@
+sizeof(Device) 163016 B, sizeof(Circuit) 10632 B, sizeof(CircuitWorkspace) 46080 B, sizeof(Transformer) 1048 B
+
+== Triode model at datasheet points ==
+5751 @ 250 V / -3.0 V  Ia   0.971 mA (ds  1.000,   -2.9 %)  gm  1.237 mA/V (ds  1.200,   +3.1 %)  rp   49.48 k (ds  58.00,  -14.7 %)  mu   61.2 (ds  70.0,  -12.6 %)
+5751 @ 100 V / -1.0 V  Ia   0.499 mA (ds  0.800,  -37.7 %)  gm  1.293 mA/V (ds  1.200,   +7.8 %)  rp   51.18 k (ds  58.00,  -11.8 %)  mu   66.2 (ds  70.0,   -5.4 %)
+6922 @  90 V / -1.3 V  Ia  14.845 mA (ds 15.000,   -1.0 %)  gm 12.631 mA/V (ds 12.500,   +1.0 %)  rp    2.56 k (ds   2.60,   -1.5 %)  mu   32.4 (ds  33.0,   -1.9 %)
+
+Device::prepare (background build) 104.0 ms
+
+== Device at 176.4 kHz, block = 64 host samples (256 at 4x); real-time budget 1451 us ==
+block, knobs still                             n=  3000 mean    243.07  p50    232.34  p99    344.09  p99.9    590.86  max   2268.72 us  (budget 1451 us)
+block, 3 knobs moving (EQ/HPF rebuilds)        n=  3000 mean    350.84  p50    317.81  p99    572.59  p99.9   2956.45  max   3753.85 us  (budget 1451 us)
+block after MODE/IRON change                   n=   400 mean    345.43  p50    332.02  p99    544.32  p99.9    626.24  max    626.24 us  (budget 1451 us)
+Device::setParams(MODE cycle: PSU+noise)       n=   200 mean      2.47  p50      2.89  p99      6.76  p99.9     26.77  max     26.77 us
+Device::setParams(IRON toggle)                 n=   200 mean      1.66  p50      1.55  p99      3.69  p99.9      6.38  max      6.38 us
+Device copy (DELTA engage: *alt = *main)       n=   200 mean      4.66  p50      3.83  p99     26.99  p99.9     52.08  max     52.08 us
+Device::jumpToTargets (restartAtRest)          n=    50 mean     58.54  p50     57.05  p99     81.72  p99.9     81.72  max     81.72 us
+heap allocations: knob sweep 0, mode/iron toggles 0, copy+jump 0
+SoloEngine::setRequest (new window, warms on 0.5 s) at  48000 Hz:    586.3 us (block 64 = 1333 us)
+SoloEngine::setRequest (new window, warms on 0.5 s) at  96000 Hz:   1146.9 us (block 64 = 667 us)
+SoloEngine::setRequest (new window, warms on 0.5 s) at 192000 Hz:   2362.0 us (block 64 = 333 us)
+TriodeSolver::solveRobust (one call)           n=  2000 mean      6.31  p50      5.77  p99     10.29  p99.9     37.87  max     53.49 us
+block, BOLD +12 dB drive, 0 dBFS 50 Hz + spikes n=  2000 mean    249.45  p50    245.60  p99    395.36  p99.9    469.18  max    543.63 us  (budget 1451 us)
+robust fallbacks during that run: 576 (of 3072000 tube-samples)

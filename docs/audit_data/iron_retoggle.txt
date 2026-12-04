@@ -1,0 +1,6 @@
+second difference max: single toggle 7.308e-04
+  toggled back after 4000 samples: 7.308e-04 (x1.0)
+  toggled back after 2048 samples: 2.515e-03 (x3.4)
+  toggled back after  512 samples: 5.701e-03 (x7.8)
+  toggled back after   64 samples: 1.159e-03 (x1.6)
+  toggled back after    1 samples: 4.154e-02 (x56.8)
