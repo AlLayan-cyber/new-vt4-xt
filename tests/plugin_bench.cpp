@@ -620,6 +620,15 @@ int main (int argc, char** argv)
             juce::FileOutputStream os (f);
             juce::PNGImageFormat().writeImageToStream (img, os);
         }
+        // rear panel, TWIN selected
+        setValue (*p, vt4p::ids::model, 0.0f);
+        setValue (*p, vt4p::ids::amp, 1.0f);
+        if (auto* ve = dynamic_cast<VT4AudioProcessorEditor*> (ed.get())) ve->setRearShown (true);
+        MessageManager::getInstance()->runDispatchLoopUntil (600);
+        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+        juce::File f (juce::File (dir).getChildFile ("rear.png")); f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (img, os);
     }
     std::printf ("==== %d passed, %d failed (%.0f s) ====\n", passes, failures, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count());
     return failures;

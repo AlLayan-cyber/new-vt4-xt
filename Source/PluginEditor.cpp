@@ -266,7 +266,7 @@ void VT4AudioProcessorEditor::timerCallback()
     {
         DisplayModelBuilder::Key key;
         key.osRate = proc.getOversampledRate(); key.hostRate = proc.getHostRate(); key.osOrder = proc.getOversamplingOrder();
-        key.serial = p.serial; key.tolerance = p.tolerance; key.matched = p.matched;
+        key.serial = p.serial; key.tolerance = p.tolerance; key.matched = p.matched; key.amp = p.amp;
         if (key != requestedKey)
         {
             if (! (model.ready() && key == modelKey))

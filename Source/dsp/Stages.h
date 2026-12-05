@@ -264,4 +264,56 @@ inline void buildOutputStage (Circuit& c, const OutputStageValues& v)
     c.output (Y); c.output (P);
 }
 
+
+// ---------------------------------------------------------------------------
+// TWIN path, amplifier 1 (after the passive EQ).
+//
+// Built from the published description of a well-known passive mastering EQ's
+// tube amplifiers, with our own values from the tube datasheets: one 5751
+// half for voltage gain, direct-coupled to a White cathode follower (6922
+// class, linearised as in the output stage: the follower contributes little
+// to the sound), with less than 6 dB of plate-to-grid (shunt) feedback taken
+// from the follower output. Gain ≈ 27 dB to make up the passive loss.
+//
+//   EQ out ─ rin ─┬─ grid (5751) ─ plate ─ WCF ─┬─ Y
+//                 └──── rf ── cf ───────────────┘
+//
+// The front panel high-pass (the same RC-RC as CLASSIC) follows the follower
+// and doubles as the coupling to amplifier 2, so its source is stiff (≈ 10 Ω).
+struct Amp1StageValues
+{
+    double rin   = 10.0e3;    // input resistor (incl. EQ output impedance)
+    double rf    = 560.0e3;   // shunt feedback: 33.3 dB open loop → 27.8 dB closed (5.4 dB)
+    double cf    = 1.0e-6;
+    double rgl   = 1.0e6;     // grid leak
+    double rl    = 100.0e3;   // plate load
+    double rk    = 1500.0;    // self bias ≈ −1.5 V at 1 mA
+    double ck    = 220.0e-6;
+    double acf   = 0.97;      // White follower gain (6922 datasheet gm/rp, 0.9 … 0.98)
+    double rocf  = 10.0;
+    double ch1   = 1.0e-6;    // high-pass (OFF = 1 µF)
+    double ch2   = 1.0e-6;
+    double rh    = 470.0e3;
+    double rg    = 1.0e6;     // amplifier 2 grid leak
+};
+
+inline void buildAmp1Stage (Circuit& c, const Amp1StageValues& v)
+{
+    c.clear();
+    const int G = Circuit::kGnd;
+    const int S = c.addNode(), Gn = c.addNode(), P = c.addNode(), B = c.addNode(), K = c.addNode(),
+              X = c.addNode(), Yi = c.addNode(), Y = c.addNode(), Fc = c.addNode(), H = c.addNode(), O = c.addNode();
+    c.V (S, G, 0); c.V (B, G, 1);
+    c.R (S, Gn, v.rin);
+    c.R (Gn, G, v.rgl);
+    c.R (B, P, v.rl);
+    c.R (K, G, v.rk); c.R (K, X, 1.0); c.C (X, G, v.ck);
+    c.N (P, K); c.N (Gn, K);
+    c.control (Gn, K); c.control (P, K);
+    c.E (Yi, G, P, G, v.acf); c.R (Yi, Y, v.rocf);
+    c.R (Y, Fc, v.rf); c.C (Fc, Gn, v.cf);
+    c.C (Y, H, v.ch1); c.R (H, G, v.rh); c.C (H, O, v.ch2); c.R (O, G, v.rg);
+    c.output (O); c.output (P);
+}
+
 } // namespace vt4

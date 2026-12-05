@@ -47,9 +47,12 @@ struct ChannelParams
     std::array<BandParams, kNumBands> band {};
 };
 
+enum { kAmpClassic = 0, kAmpTwin = 1 };
+
 struct DeviceParams
 {
     int mode = kWarm;
+    int amp = kAmpClassic;                 // tube path (CLASSIC or TWIN)
     double driveDb = 0.0;
     int iron = kNickel;
     int stereo = kLink;
@@ -205,13 +208,15 @@ public:
     Circuit eqc;
     std::array<BandControl, kNumBands> bands {};
     InputStageValues v1;
+    Amp1StageValues va;                    // TWIN: s1 is amplifier 1, after the EQ
+    bool twin = false;
     DriverStageValues v2;
     OutputStageValues v3;
     NoiseSource n1, n3;
     DcBlock dcb;
     EqTolerance eqTol;
 
-    double rPad = 0.03, r3 = 1.0, trim = 1.0;
+    double rPad = 0.03, r3 = 1.0, trim = 1.0, rA = 1.0, tRA = 1.0;
     double bias1Ratio = 0.03;
     double rb = design::kRb[1], rfb = design::kRfb[1];
     double hpfC = 1.0e-6;
@@ -230,6 +235,18 @@ public:
         bias1 += aBias * (bias1Ratio * r.v1a[ch] - bias1);
         bias2 += aBias * (design::kDrvBias * r.drv[ch] - bias2);
         const bool noisy = noiseGain != 0.0;
+        if (twin)
+        {
+            // input buffer (6922 follower) → passive EQ → amplifier 1 (5751 +
+            // White follower, shunt feedback) → amplifier 2 (5751 + White
+            // follower, feedback from the output transformer's winding)
+            const double b2 = s2.step (vin * rPad + bias2, r.drv[ch]);
+            const double e = eqc.stepLinear (&b2);
+            const double a1 = s1.step (e * rA + (noisy ? noiseGain * n1.next() : 0.0) + hum, r.v1a[ch]);
+            const double y = s3.step (a1 * r3 + (noisy ? noiseGain * n3.next() : 0.0), r.v3a[ch]);
+            stress = std::max (stress, std::max (std::fabs (s1.sol.ig), std::fabs (s3.sol.ig)) * 2.0e5);
+            return dcb.process (y) * trim;
+        }
         const double g1 = vin * rPad + (noisy ? noiseGain * n1.next() : 0.0) + hum + bias1;
         const double o1 = s1.step (g1, r.v1a[ch]);
         const double o2 = s2.step (o1 + bias2, r.drv[ch]);
@@ -254,7 +271,7 @@ public:
 
     void setParams (const DeviceParams& p)
     {
-        const bool unitChanged = p.serial != prm.serial || p.tolerance != prm.tolerance || p.matched != prm.matched;
+        const bool unitChanged = p.serial != prm.serial || p.tolerance != prm.tolerance || p.matched != prm.matched || p.amp != prm.amp;
         const bool supplyChanged = p.mainsHz != prm.mainsHz || rectifierFor (p) != rectifierFor (prm);
         const bool ironChanged = p.iron != prm.iron;
         const bool sourceChanged = p.sourceOhms != prm.sourceOhms;
@@ -369,6 +386,7 @@ public:
         const auto h3 = k.s3.c.digitalResponse (f, 0, 0, k.s3.qJ);
         const auto he = withEq ? k.eqc.digitalResponse (f) : std::complex<double> (eq::nullRatio(), 0.0);
         const auto ht = t1[(size_t) c].response (f) * t2[(size_t) c].response (f);
+        if (k.twin) return ht * k.rPad * h2 * he * k.rA * h1 * k.r3 * h3 * k.dcb.response (f, fs) * k.trim;
         return ht * k.rPad * h1 * h2 * he * k.r3 * h3 * k.dcb.response (f, fs) * k.trim;
     }
 
@@ -386,7 +404,7 @@ public:
             auto& k = core[(size_t) c];
             const auto& cp = prm.ch[(size_t) channelSet (c)];
             for (int b = 0; b < kNumBands; ++b) k.bands[(size_t) b].jump (b, cp.band[(size_t) b]);
-            k.rPad = k.tRPad; k.r3 = k.tR3; k.rb = k.tRb; k.rfb = k.tRfb; k.hpfC = k.tHpfC; k.noiseGain = k.tNoise;
+            k.rPad = k.tRPad; k.r3 = k.tR3; k.rA = k.tRA; k.rb = k.tRb; k.rfb = k.tRfb; k.hpfC = k.tHpfC; k.noiseGain = k.tNoise;
             rebuildStages (c);
             rebuildEq (c);
         }
@@ -433,9 +451,11 @@ private:
                 t.kg1 *= part (tubeSig); t.mu *= part (muSig); t.kp *= part (tubeSig * 0.6);
                 return t;
             };
-            k.s1.tube = tube (TriodeParams::t5751());
+            k.twin = prm.amp == kAmpTwin;
+            const TriodeParams t57 = k.twin ? TriodeParams::t5751DS() : TriodeParams::t5751();
+            k.s1.tube = tube (t57);
             k.s2.tube = tube (TriodeParams::t6922());
-            k.s3.tube = tube (TriodeParams::t5751());
+            k.s3.tube = tube (t57);
             nominalTube[c][0] = k.s1.tube; nominalTube[c][1] = k.s2.tube; nominalTube[c][2] = k.s3.tube;
             k.v1 = InputStageValues {};
             k.v1.rl *= part (0.01); k.v1.rk *= part (0.01); k.v1.ck *= part (0.2); k.v1.rh *= part (0.01); k.v1.rg *= part (0.01);
@@ -449,6 +469,13 @@ private:
             tParts[c] = { part (0.08), part (0.05), part (0.15), part (0.15), part (0.08), part (0.05), part (0.15), part (0.15) };
             biasDividerTol[c] = part (0.01);
             noiseSeed[c] = (uint32_t) (seed >> 17) | 1u;
+            // TWIN amplifier 1: drawn last, so a CLASSIC unit keeps every part value
+            k.va = Amp1StageValues {};
+            if (k.twin)
+            {
+                k.va.rl *= part (0.01); k.va.rk *= part (0.01); k.va.ck *= part (0.2); k.va.rf *= part (0.01); k.va.rin *= part (0.01);
+                k.va.rh *= part (0.01); k.va.rg *= part (0.01);
+            }
         }
         // supply
         psuDiv = std::max (1, (int) std::lround (fs / 22050.0));   // ≈ 22 kHz: 45 µs resolves the rectifier pulses
@@ -485,7 +512,7 @@ private:
         for (int c = 0; c < 2; ++c)
         {
             auto& k = core[(size_t) c];
-            k.rPad = k.tRPad; k.r3 = k.tR3; k.hpfC = k.tHpfC; k.noiseGain = k.tNoise;
+            k.rPad = k.tRPad; k.r3 = k.tR3; k.rA = k.tRA; k.hpfC = k.tHpfC; k.noiseGain = k.tNoise;
             rebuildStages (c);
         }
         gDrive = tDrive;
@@ -522,7 +549,9 @@ private:
         k.v1.rb = k.rb;
         k.v1.ch1 = k.v1.ch2 = k.hpfC;
         k.v3.rfb = k.rfb;
-        buildInputStage (k.s1.c, k.v1);   k.s1.c.compile (fs, ws);
+        if (k.twin) { k.va.ch1 = k.va.ch2 = k.hpfC; buildAmp1Stage (k.s1.c, k.va); }
+        else buildInputStage (k.s1.c, k.v1);
+        k.s1.c.compile (fs, ws);
         buildDriverStage (k.s2.c, k.v2);  k.s2.c.compile (fs, ws);
         buildOutputStage (k.s3.c, k.v3);  k.s3.c.compile (fs, ws);
     }
@@ -547,7 +576,8 @@ private:
             {
                 auto& k = core[(size_t) c];
                 // V1a grid bias: divider set for the design plate current
-                if (pass == 0) k.bias1Ratio = findBias (k, r.v1a[c]) / r.v1a[c] * biasDividerTol[c];
+                // (TWIN: amplifier 1 is cathode-biased, its grid sits at 0 V)
+                if (pass == 0) k.bias1Ratio = k.twin ? 0.0 : findBias (k, r.v1a[c]) / r.v1a[c] * biasDividerTol[c];
                 k.s1.settle (k.bias1Ratio * r.v1a[c], r.v1a[c], ws);
                 k.s2.settle (design::kDrvBias * r.drv[c], r.drv[c], ws);
                 k.s3.settle (0.0, r.v3a[c], ws);
@@ -639,7 +669,7 @@ private:
     void designModes()
     {
         Core& k = core[0];
-        const InputStageValues keep1 = k.v1; const OutputStageValues keep3 = k.v3;
+        const InputStageValues keep1 = k.v1; const OutputStageValues keep3 = k.v3; const Amp1StageValues keepA = k.va;
         const double keepRb = k.rb, keepRfb = k.rfb, keepC = k.hpfC;
         const double f0 = 1000.0;
         for (int m = 0; m < 3; ++m)
@@ -651,8 +681,19 @@ private:
             const double g2 = std::abs (k.s2.c.digitalResponse (f0, 0, 0, k.s2.qJ));
             const double g3 = std::abs (k.s3.c.digitalResponse (f0, 0, 0, k.s3.qJ));
             gain1[m] = g1; gain3[m] = g3;
-            padNom[m] = design::kV1aTarget[m] / (kcal * g1);
-            r3Nom[m]  = design::kV3Target / (design::kV1aTarget[m] * g2 * eq::nullRatio() * g3);
+            if (k.twin)
+            {
+                // the buffer takes T1 straight; amplifier 1 is fed so that its
+                // output swings as V1a does in CLASSIC (same mode levels)
+                padNom[m] = 1.0;
+                rANom[m]  = design::kV1aTarget[m] / (kcal * g2 * eq::nullRatio() * g1);
+                r3Nom[m]  = design::kV3Target / (design::kV1aTarget[m] * g3);
+            }
+            else
+            {
+                padNom[m] = design::kV1aTarget[m] / (kcal * g1);
+                r3Nom[m]  = design::kV3Target / (design::kV1aTarget[m] * g2 * eq::nullRatio() * g3);
+            }
             // high-pass: C·f constant for −3.01 dB at f (RC-RC is frequency-scalable)
             const double fr = 50.0;
             double lo = 1.0e-10, hi = 1.0e-5;
@@ -665,7 +706,7 @@ private:
             }
             hpfLaw[m] = std::sqrt (lo * hi) * fr;
         }
-        k.v1 = keep1; k.v3 = keep3; k.rb = keepRb; k.rfb = keepRfb; k.hpfC = keepC;
+        k.v1 = keep1; k.v3 = keep3; k.va = keepA; k.rb = keepRb; k.rfb = keepRfb; k.hpfC = keepC;
         rebuildStages (0);
         settleCore (0);
     }
@@ -739,6 +780,7 @@ private:
             k.tRb = design::kRb[m]; k.tRfb = design::kRfb[m];
             k.tRPad = padNom[m];
             k.tR3 = r3Nom[m];
+            k.tRA = rANom[m];
             const auto& cp = prm.ch[(size_t) channelSet (c)];
             k.tHpfC = cp.hpfHz > 0.0 ? hpfLaw[m] / cp.hpfHz : 1.0e-6;
             k.tNoise = prm.noise ? 1.0 : 0.0;
@@ -755,7 +797,9 @@ private:
             const double kT4 = 4.0 * 1.380649e-23 * 300.0;
             const double gm1 = 1.25e-3, gm3 = 1.3e-3;
             const double rkAc = k.v1.rk * design::kRb[m] / (k.v1.rk + design::kRb[m]);
-            const double e1 = std::sqrt (kT4 * (k.v1.rgs + 2.5 / gm1 + rkAc));
+            // TWIN: input resistor and grid of amplifier 1, referred to its input
+            const double e1 = k.twin ? std::sqrt (kT4 * (k.va.rin + 2.5 / gm1))
+                                     : std::sqrt (kT4 * (k.v1.rgs + 2.5 / gm1 + rkAc));
             const double e3 = std::sqrt (kT4 * (1700.0 + 2.5 / gm3 + k.v3.rka));
             if (std::fabs (e1 - noiseE1[c]) > 1.0e-15) { k.n1.prepare (fs, e1, 1000.0, noiseSeed[c] * 3u + 1u); noiseE1[c] = e1; }
             if (std::fabs (e3 - noiseE3[c]) > 1.0e-15) { k.n3.prepare (fs, e3, 1000.0, noiseSeed[c] * 5u + 2u); noiseE3[c] = e3; }
@@ -815,6 +859,9 @@ private:
             const double p0 = k.rPad, q0 = k.r3;
             k.rPad = approach (k.rPad, k.tRPad, aMode, true);
             k.r3 = approach (k.r3, k.tR3, aMode, true);
+            const double a0 = k.rA;
+            k.rA = approach (k.rA, k.tRA, aMode, true);
+            if (k.rA != a0) trimsDirty = true;
             k.noiseGain = approach (k.noiseGain, k.tNoise, aFast, false);
             const double v3acf = k.v3.acf;
             k.v3.acf = acfNom[c] * std::clamp (emission * 1.02, 0.0, 1.0);
@@ -868,7 +915,7 @@ private:
     double humOn = 0.0, humOnTarget = 0.0, humPh = 0.0;
     double emission = 1.0, warmTime = 1.0e9;
     int ctrl = 1, fade = 0, trimCountdown = 0;
-    double padNom[3] { 0.03, 0.01, 0.005 }, r3Nom[3] { 1.0, 0.5, 0.3 }, hpfLaw[3] { 5.0e-6, 5.0e-6, 5.0e-6 };
+    double padNom[3] { 0.03, 0.01, 0.005 }, r3Nom[3] { 1.0, 0.5, 0.3 }, rANom[3] { 1.0, 1.0, 1.0 }, hpfLaw[3] { 5.0e-6, 5.0e-6, 5.0e-6 };
     double gain1[3] {}, gain3[3] {};
     double hpfK[2] {};
     double acfNom[2] { 0.985, 0.985 };

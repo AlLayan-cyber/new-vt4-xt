@@ -29,6 +29,18 @@ struct TriodeParams
     double emission = 1.0; // cathode emission factor (warm-up, ageing)
 
     static TriodeParams t5751() { return {}; }
+    // 5751 fitted to both published operating points at once (least squares
+    // on Ia, gm and rp at 250 V / −3 V: 1.0 mA, 1.2 mA/V, 58 k and at
+    // 100 V / −1 V: 0.8 mA, 1.2 mA/V, 58 k; μ 70), exponent kept at 1.4.
+    // Every value lands within 2.5 % (the original single-point fit above is
+    // 38 % low on Ia at 100 V and 15 % low on rp). Used by the TWIN path;
+    // CLASSIC keeps the original fit so its sound does not change.
+    static TriodeParams t5751DS()
+    {
+        TriodeParams p;
+        p.mu = 80.611; p.ex = 1.4; p.kg1 = 1147.71; p.kp = 354.047; p.kvb = 10245.0;
+        return p;
+    }
     static TriodeParams t6922()
     {
         TriodeParams p;

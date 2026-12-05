@@ -19,7 +19,7 @@ public:
 
 private:
     juce::AudioProcessorValueTreeState& state;
-    std::unique_ptr<ChoiceButtons> mains, heaters, rectifier, tubes, source;
+    std::unique_ptr<ChoiceButtons> mains, heaters, rectifier, tubes, source, amp;
     std::unique_ptr<ToggleKey> warmup, noise;
     Knob tolerance;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> tolAtt;

@@ -278,7 +278,7 @@ public:
 
     static bool sameUnit (const DeviceParams& a, const DeviceParams& b)
     {
-        return a.serial == b.serial && std::fabs (a.tolerance - b.tolerance) < 1.0e-9 && a.matched == b.matched;
+        return a.serial == b.serial && std::fabs (a.tolerance - b.tolerance) < 1.0e-9 && a.matched == b.matched && a.amp == b.amp;
     }
 
     // The knobs that select the unit (serial, tolerance, matching) never
@@ -288,7 +288,7 @@ public:
     static DeviceParams keepUnit (DeviceParams p, const Device& d)
     {
         const DeviceParams& u = d.params();
-        p.serial = u.serial; p.tolerance = u.tolerance; p.matched = u.matched;
+        p.serial = u.serial; p.tolerance = u.tolerance; p.matched = u.matched; p.amp = u.amp;
         return p;
     }
 

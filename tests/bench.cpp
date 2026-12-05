@@ -696,6 +696,11 @@ static void testDisplayVsSweep()
         p.ch[1].band[kLow].gainDb = -3.0; p.ch[1].band[kAir].gainDb = 4.0; p.ch[1].band[kPres].gainDb = -2.0;
         cases.push_back ({ "M/S, side channel", p, 1 });
     }
+    {
+        DeviceParams p = musical();
+        p.amp = kAmpTwin;
+        cases.push_back ({ "TWIN path, musical setting", p, 0 });
+    }
     const auto freqs = logGrid (20.0, 20000.0, quick ? 13 : 25);
     double worst = 0.0;
     for (auto& cs : cases)
@@ -766,7 +771,7 @@ static void testTorture()
         if (U (rng) < 0.35)
         {
             ++changes;
-            const int what = (int) (U (rng) * 22.0);
+            const int what = (int) (U (rng) * 23.0);
             auto& c = p.ch[(size_t) (U (rng) < 0.5 ? 0 : 1)];
             const int b = (int) (U (rng) * 4.0);
             switch (what)
@@ -789,6 +794,7 @@ static void testTorture()
                 case 18: if (U (rng) < 0.25) { p.tolerance = 2.0 * U (rng); ++units; } break;
                 case 19: if (U (rng) < 0.25) { p.matched = ! p.matched; ++units; } break;
                 case 20: delta = ! delta; break;
+                case 21: if (U (rng) < 0.25) { p.amp = p.amp == kAmpTwin ? kAmpClassic : kAmpTwin; ++units; } break;
                 default: p.warmup = ! p.warmup; break;
             }
             e.setParams (p);
@@ -829,6 +835,47 @@ static void testTorture()
 }
 
 // ============================================================================
+static void testTwin()
+{
+    header ("13. TWIN path: unity gain, same response as CLASSIC, datasheet tubes");
+    bool ok = true;
+    const double a18 = std::pow (10.0, -18.0 / 20.0);
+    // tube fit against the published 5751 points (Ia, gm, rp within 3 %)
+    {
+        struct Pt { double vg, vp, ia, gm, rp; };
+        const Pt pts[2] = { { -3.0, 250.0, 1.0e-3, 1.2e-3, 58.0e3 }, { -1.0, 100.0, 0.8e-3, 1.2e-3, 58.0e3 } };
+        const TriodeParams t = TriodeParams::t5751DS();
+        for (const auto& q : pts)
+        {
+            const TriodeEval e = triode (t, q.vg, q.vp);
+            const double ei = e.ip / q.ia - 1.0, eg = e.dIpdVg / q.gm - 1.0, er = (1.0 / e.dIpdVp) / q.rp - 1.0;
+            std::printf ("  5751 at %3.0f V / %+.0f V: Ia %+.1f %%, gm %+.1f %%, rp %+.1f %%\n", q.vp, q.vg, 100 * ei, 100 * eg, 100 * er);
+            ok &= std::fabs (ei) < 0.03 && std::fabs (eg) < 0.03 && std::fabs (er) < 0.03;
+        }
+    }
+    for (int m = 0; m < 3; ++m)
+    {
+        DeviceParams c; c.noise = false; c.mode = m;
+        DeviceParams t = c; t.amp = kAmpTwin;
+        Device dc; dc.prepare (FS, c);
+        Device dt; dt.prepare (FS, t);
+        double worst = 0.0;
+        const double g1 = tone (dt, 1000.0, a18, a18, 0, 0.2, 0.15).gainDb;
+        for (double f : { 20.0, 50.0, 200.0, 5000.0, 20000.0 })
+        {
+            const double gc = tone (dc, f, a18, a18, 0, f < 60 ? 0.35 : 0.12, f < 60 ? 0.4 : 0.12).gainDb;
+            const double gt = tone (dt, f, a18, a18, 0, f < 60 ? 0.35 : 0.12, f < 60 ? 0.4 : 0.12).gainDb;
+            worst = std::max (worst, std::fabs (gc - gt));
+        }
+        const Tone lo = tone (dt, 1000.0, a18, a18, 0, 0.15, 0.15), hi = tone (dt, 1000.0, 1.0, 1.0, 0, 0.15, 0.15);
+        std::printf ("  %-5s TWIN: 1 kHz gain %+.3f dB, response vs CLASSIC within %.3f dB, THD %.3f %% (-18) -> %.3f %% (0 dBFS)\n",
+                     m == 0 ? "CLEAN" : (m == 1 ? "WARM" : "BOLD"), g1, worst, lo.thd, hi.thd);
+        ok &= std::fabs (g1) < 0.1 && worst < 0.05 && hi.thd > lo.thd;
+    }
+    verdict (ok, "TWIN: datasheet 5751 within 3 %, unity gain, response = CLASSIC within 0.05 dB, THD grows with level");
+}
+
+// ============================================================================
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);
@@ -847,6 +894,7 @@ int main (int argc, char** argv)
     testDisplayVsSweep();
     testCpu();
     testTorture();
+    testTwin();
     const double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
     std::printf ("==== %d passed, %d failed (%.0f s) ====\n", passes, failures, secs);
     return failures;

@@ -19,11 +19,12 @@ RearPanel::RearPanel (juce::AudioProcessorValueTreeState& s) : state (s)
     heaters = std::make_unique<ChoiceButtons> (*state.getParameter (ids::heaters), juce::StringArray { "DC", "AC" }, 10.0f);
     rectifier = std::make_unique<ChoiceButtons> (*state.getParameter (ids::rectifier), juce::StringArray { "AUTO", "GZ34", "SILICON" }, 10.0f);
     tubes = std::make_unique<ChoiceButtons> (*state.getParameter (ids::tubes), juce::StringArray { "MATCHED", "RANDOM" }, 10.0f);
+    amp = std::make_unique<ChoiceButtons> (*state.getParameter (ids::amp), juce::StringArray { "CLASSIC", "TWIN" }, 10.0f);
     source = std::make_unique<ChoiceButtons> (*state.getParameter (ids::source),
         juce::StringArray { juce::String::fromUTF8 ("50 \xce\xa9"), juce::String::fromUTF8 ("150 \xce\xa9"), juce::String::fromUTF8 ("600 \xce\xa9") }, 10.0f);
     warmup = std::make_unique<ToggleKey> (*state.getParameter (ids::warmup), "WARM-UP", 10.0f);
     noise = std::make_unique<ToggleKey> (*state.getParameter (ids::noise), "NOISE & HUM", 10.0f);
-    for (auto* c : std::initializer_list<juce::Component*> { mains.get(), heaters.get(), rectifier.get(), tubes.get(), source.get(), warmup.get(), noise.get() })
+    for (auto* c : std::initializer_list<juce::Component*> { mains.get(), heaters.get(), rectifier.get(), tubes.get(), amp.get(), source.get(), warmup.get(), noise.get() })
     {
         if (auto* cb = dynamic_cast<ChoiceButtons*> (c)) cb->gap = 6;
         addAndMakeVisible (c);
@@ -64,7 +65,8 @@ void RearPanel::resized()
     heaters->setBounds (rowRect (170, 146, 170));
     warmup->setBounds (rowRect (170, 184, 120));
 
-    tubes->setBounds (rowRect (640, 70, 220));
+    tubes->setBounds (rowRect (632, 64, 150));
+    amp->setBounds (rowRect (800, 64, 150));
     tolerance.setBounds (630, 108, 92, 92);
     noise->setBounds (rowRect (640, 228, 150));
 
@@ -147,6 +149,8 @@ void RearPanel::paint (juce::Graphics& g)
     }
 
     group ({ 610.0f, 46.0f, 360.0f, 236.0f }, "TUBES & PARTS");
+    stamp ("TUBES", { 632.0f, 91.0f, 150.0f, 12.0f }, 7.4f, juce::Justification::centred, kStampDim);
+    stamp (juce::String::fromUTF8 ("AMP  \xc2\xb7  TWIN = TWO-AMP PATH"), { 790.0f, 91.0f, 170.0f, 12.0f }, 7.4f, juce::Justification::centred, kStampDim);
     stamp ("TOLERANCE", { 734.0f, 128.0f, 200.0f, 18.0f }, 10.0f);
     stamp ("SPREAD OF EVERY PART:", { 734.0f, 148.0f, 220.0f, 14.0f }, 7.6f, juce::Justification::centredLeft, kStampDim);
     stamp (juce::String::fromUTF8 ("0 % IDEAL  \xc2\xb7  100 % TYPICAL  \xc2\xb7  200 % LOOSE"), { 734.0f, 162.0f, 230.0f, 14.0f }, 7.0f, juce::Justification::centredLeft, kStampDim);

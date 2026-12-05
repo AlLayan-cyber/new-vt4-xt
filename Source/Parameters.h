@@ -25,6 +25,7 @@ namespace ids
     inline const juce::String mains     { "mains" };
     inline const juce::String heaters   { "heaters" };
     inline const juce::String rectifier { "rectifier" };
+    inline const juce::String amp { "amp" };
     inline const juce::String warmup    { "warmup" };
     inline const juce::String tolerance { "tolerance" };
     inline const juce::String serial    { "serial" };
@@ -178,6 +179,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout (std::sh
     layout.add (std::make_unique<AudioParameterChoice> (pid (ids::tubes), "Tubes", StringArray { "MATCHED", "RANDOM" }, 0));
     layout.add (std::make_unique<AudioParameterBool> (pid (ids::noise), "Noise", true));
     layout.add (std::make_unique<AudioParameterChoice> (pid (ids::source), "Source", StringArray { String::fromUTF8 ("50 \xce\xa9"), String::fromUTF8 ("150 \xce\xa9"), String::fromUTF8 ("600 \xce\xa9") }, 1));
+    // appended last: older sessions load with CLASSIC, automation IDs unchanged
+    layout.add (std::make_unique<AudioParameterChoice> (pid (ids::amp), "Amp", StringArray { "CLASSIC", "TWIN" }, 0));
     return layout;
 }
 
@@ -189,7 +192,7 @@ struct ParamPointers
     std::atomic<float>* mode = nullptr; std::atomic<float>* drive = nullptr; std::atomic<float>* output = nullptr;
     std::atomic<float>* stepped = nullptr; std::atomic<float>* stereo = nullptr; std::atomic<float>* iron = nullptr;
     std::atomic<float>* bypass = nullptr;
-    std::atomic<float>* mains = nullptr; std::atomic<float>* heaters = nullptr; std::atomic<float>* rectifier = nullptr;
+    std::atomic<float>* mains = nullptr; std::atomic<float>* heaters = nullptr; std::atomic<float>* rectifier = nullptr; std::atomic<float>* amp = nullptr;
     std::atomic<float>* warmup = nullptr; std::atomic<float>* tolerance = nullptr; std::atomic<float>* serial = nullptr;
     std::atomic<float>* tubes = nullptr; std::atomic<float>* noise = nullptr; std::atomic<float>* source = nullptr;
     std::atomic<float>* hpf[2] {};
@@ -204,7 +207,7 @@ struct ParamPointers
         model = r (ids::model);
         mode = r (ids::mode); drive = r (ids::drive); output = r (ids::output); stepped = r (ids::stepped);
         stereo = r (ids::stereo); iron = r (ids::iron); bypass = r (ids::bypass);
-        mains = r (ids::mains); heaters = r (ids::heaters); rectifier = r (ids::rectifier); warmup = r (ids::warmup);
+        mains = r (ids::mains); heaters = r (ids::heaters); rectifier = r (ids::rectifier); amp = r (ids::amp); warmup = r (ids::warmup);
         tolerance = r (ids::tolerance); serial = r (ids::serial); tubes = r (ids::tubes); noise = r (ids::noise); source = r (ids::source);
         for (int c = 0; c < 2; ++c)
         {
@@ -230,6 +233,7 @@ struct ParamPointers
         p.mainsHz = ld (mains) > 0.5 ? 60.0 : 50.0;
         p.acHeaters = ld (heaters) > 0.5;
         p.rectifier = juce::jlimit (0, 2, (int) std::lround (ld (rectifier)));
+        p.amp = juce::jlimit (0, 1, (int) std::lround (ld (amp)));
         p.warmup = ld (warmup) > 0.5;
         p.matched = ld (tubes) < 0.5;
         p.tolerance = ld (tolerance) / 100.0;
@@ -257,7 +261,7 @@ inline bool sameParams (const vt4::DeviceParams& a, const vt4::DeviceParams& b)
     if (a.mode != b.mode || a.driveDb != b.driveDb || a.iron != b.iron || a.stereo != b.stereo
         || a.sourceOhms != b.sourceOhms || a.calDbu != b.calDbu || a.mainsHz != b.mainsHz || a.acHeaters != b.acHeaters
         || a.rectifier != b.rectifier || a.warmup != b.warmup || a.drift != b.drift || a.matched != b.matched
-        || a.tolerance != b.tolerance || a.serial != b.serial || a.noise != b.noise)
+        || a.tolerance != b.tolerance || a.serial != b.serial || a.noise != b.noise || a.amp != b.amp)
         return false;
     for (int c = 0; c < 2; ++c)
     {

@@ -64,7 +64,7 @@ public:
     // same unit (serial, tolerance, matching) as the model was built for
     bool sameUnit (const DeviceParams& p) const noexcept
     {
-        return p.serial == prm.serial && p.tolerance == prm.tolerance && p.matched == prm.matched;
+        return p.serial == prm.serial && p.tolerance == prm.tolerance && p.matched == prm.matched && p.amp == prm.amp;
     }
 
     // Returns true if the curves changed. A different unit needs prepare()
@@ -73,7 +73,7 @@ public:
     {
         if (! dev) return false;
         DeviceParams p = pIn; p.noise = false; p.warmup = false; p.drift = false;
-        if (p.serial != prm.serial || p.tolerance != prm.tolerance || p.matched != prm.matched)
+        if (p.serial != prm.serial || p.tolerance != prm.tolerance || p.matched != prm.matched || p.amp != prm.amp)
         {
             prepare (fs, hostFs, p);
             return true;

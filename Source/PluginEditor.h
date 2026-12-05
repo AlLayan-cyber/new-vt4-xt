@@ -27,10 +27,11 @@ public:
         uint32_t serial = 0;
         double tolerance = -1.0;
         bool matched = false;
+        int amp = 0;
         bool operator== (const Key& o) const noexcept
         {
             return osRate == o.osRate && hostRate == o.hostRate && osOrder == o.osOrder
-                && serial == o.serial && tolerance == o.tolerance && matched == o.matched;
+                && serial == o.serial && tolerance == o.tolerance && matched == o.matched && amp == o.amp;
         }
         bool operator!= (const Key& o) const noexcept { return ! (*this == o); }
     };
@@ -115,6 +116,7 @@ private:
 class VT4AudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
+    void setRearShown (bool shown);
     explicit VT4AudioProcessorEditor (VT4AudioProcessor&);
     ~VT4AudioProcessorEditor() override;
 
@@ -129,7 +131,6 @@ private:
     void timerCallback() override;
     void chooseRenderer();
     void setScreenOpen (bool open);
-    void setRearShown (bool shown);
     void copyAtoB();
     void updateAudition (const vt4::DeviceParams&);
 
