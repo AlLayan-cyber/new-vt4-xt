@@ -1,0 +1,5 @@
+
+# license signing key must never be committed
+*.key
+*PRIVATE*
+*.moonlicense

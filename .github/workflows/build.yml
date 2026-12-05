@@ -69,6 +69,22 @@ jobs:
           gh release view latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create latest -R "$GITHUB_REPOSITORY" --title "Halden VT-4 (latest build)" --notes "Latest builds of Halden VT-4."
           gh release upload latest "$NAME" -R "$GITHUB_REPOSITORY" --clobber
 
+      # Owner's tool: Moon License Maker (useless without the private key file)
+      - name: License Maker
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cmake --build build --config Release --parallel --target MoonLicenseMaker
+          cd build/MoonLicenseMaker_artefacts/Release
+          NAME="MoonLicenseMaker-$RUNNER_OS.zip"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            powershell -Command "Compress-Archive -Path 'Moon License Maker.exe' -DestinationPath $NAME -Force"
+          else
+            ditto -c -k --keepParent "Moon License Maker.app" $NAME
+          fi
+          gh release upload latest "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+
       # Windows only: the measurement bench on the machine type you use.
       - name: Measurement bench
         if: runner.os == 'Windows'

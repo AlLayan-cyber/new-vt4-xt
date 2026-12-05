@@ -22,6 +22,7 @@ VT4AudioProcessor::VT4AudioProcessor()
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (vt4p::ids::bypass));
     jassert (bypassParam != nullptr);
     lastParams = pp.read();
+    licenceStatus = licence.refresh();
     juce::ignoreUnused (hooksInstalled);
     vt4diag::log ("[#" + juce::String (diag().id()) + "] created");
 }
@@ -217,7 +218,8 @@ void VT4AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
     engine.setDelta (am == (int) vt4::Audition::kDelta, aset, aband);
     solo.setRequest (am == (int) vt4::Audition::kSolo, aset, aband, p.stereo, w);
 
-    const bool bypassed = bypassParam->get();
+    // after the trial, until activation: the plug-in's own bypass (latency-aligned, fades)
+    const bool bypassed = bypassParam->get() || ! moonlic::Manager::allowed();
     wetMix.setTargetValue (bypassed || (! engineLive && targetModel == 0) ? 0.0f : 1.0f);
 
     // Bypassed for a while: the circuit rests (no CPU). When it is switched

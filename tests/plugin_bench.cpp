@@ -99,6 +99,24 @@ double amplitude (const std::vector<float>& y, size_t start, size_t len, double 
 } // namespace
 
 // ============================================================================
+static void testTrialEnded()
+{
+    header ("P0. Trial ended: the plug-in passes audio unprocessed");
+    const double sr = 48000.0;
+    auto p = make (sr, 512);
+    musical (*p);
+    const int lat = p->getLatencySamples();
+    moonlic::Manager::allowedFlag().store (false);
+    const double a = 0.25;
+    auto y = run (*p, 120, 512, [&] (int n, float& l, float& r) { l = r = (float) (a * std::sin (2.0 * kPi * 997.0 * n / sr)); });
+    moonlic::Manager::allowedFlag().store (true);
+    double maxErr = 0.0;
+    for (int i = 8192; i < (int) y.size(); ++i)
+        maxErr = std::max (maxErr, (double) std::abs (y[(size_t) i] - (float) (a * std::sin (2.0 * kPi * 997.0 * (i - lat) / sr))));
+    std::printf ("  computer code %s; output vs aligned input after the trial: max error %.3g\n", moonlic::machineCode().toRawUTF8(), maxErr);
+    verdict (maxErr == 0.0, "after the trial the output is the untouched input (bit-exact, latency-aligned)");
+}
+
 static void testBypassAndLatency()
 {
     header ("P1. Latency and bypass");
@@ -605,6 +623,7 @@ int main (int argc, char** argv)
     testEditorResponsive();
     testUnitKnobs();
     testModels();
+    testTrialEnded();
     if (auto* dir = std::getenv ("VT4_SNAPSHOT_DIR"))
     {
         // one picture per model
@@ -625,10 +644,21 @@ int main (int argc, char** argv)
         setValue (*p, vt4p::ids::amp, 1.0f);
         if (auto* ve = dynamic_cast<VT4AudioProcessorEditor*> (ed.get())) ve->setRearShown (true);
         MessageManager::getInstance()->runDispatchLoopUntil (600);
-        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
-        juce::File f (juce::File (dir).getChildFile ("rear.png")); f.deleteFile();
-        juce::FileOutputStream os (f);
-        juce::PNGImageFormat().writeImageToStream (img, os);
+        {
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+            juce::File f (juce::File (dir).getChildFile ("rear.png")); f.deleteFile();
+            juce::FileOutputStream os (f);
+            juce::PNGImageFormat().writeImageToStream (img, os);
+        }
+        // activation window
+        if (auto* ve = dynamic_cast<VT4AudioProcessorEditor*> (ed.get())) { ve->setRearShown (false); ve->showLicensePanel(); }
+        MessageManager::getInstance()->runDispatchLoopUntil (400);
+        {
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+            juce::File f (juce::File (dir).getChildFile ("license.png")); f.deleteFile();
+            juce::FileOutputStream os (f);
+            juce::PNGImageFormat().writeImageToStream (img, os);
+        }
     }
     std::printf ("==== %d passed, %d failed (%.0f s) ====\n", passes, failures, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count());
     return failures;

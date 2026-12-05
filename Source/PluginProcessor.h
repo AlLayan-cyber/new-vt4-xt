@@ -8,6 +8,7 @@
 #include "dsp/DisplayModel.h"
 #include "dsp/Engine.h"
 #include "dsp/RefEq.h"
+#include "licensing/MoonLicense.h"
 
 #include <array>
 #include <atomic>
@@ -101,6 +102,9 @@ public:
     // ---- shared with the editor ----------------------------------------------
     std::shared_ptr<vt4p::UiFlags> flags = std::make_shared<vt4p::UiFlags>();
     juce::AudioProcessorValueTreeState apvts;
+    // licensing: 14-day trial, then a license bound to this computer
+    moonlic::Manager licence { { "VT4", "Halden VT-4", 14 } };
+    moonlic::Status licenceStatus;
     vt4p::ParamPointers pp;
     VT4VST3Extensions vst3Extensions;
 

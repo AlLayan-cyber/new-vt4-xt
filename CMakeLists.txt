@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(HaldenVT4 VERSION 1.2.0 LANGUAGES C CXX)
+project(HaldenVT4 VERSION 1.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -71,7 +71,8 @@ target_sources(HaldenVT4 PRIVATE
     Source/ui/Faceplate.cpp
     Source/ui/Meters.cpp
     Source/ui/Screen.cpp
-    Source/ui/RearPanel.cpp)
+    Source/ui/RearPanel.cpp
+    Source/ui/LicensePanel.cpp)
 
 target_include_directories(HaldenVT4 PRIVATE Source)
 
@@ -94,6 +95,7 @@ target_link_libraries(HaldenVT4
         HaldenVT4Data
         juce::juce_audio_utils
         juce::juce_dsp
+        juce::juce_cryptography
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -124,12 +126,27 @@ if(VT4_BUILD_TESTS)
         Source/ui/Faceplate.cpp
         Source/ui/Meters.cpp
         Source/ui/Screen.cpp
-        Source/ui/RearPanel.cpp)
+        Source/ui/RearPanel.cpp
+        Source/ui/LicensePanel.cpp)
     target_include_directories(vt4_plugin_bench PRIVATE Source)
     target_compile_definitions(vt4_plugin_bench PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1
         JucePlugin_Name="Halden VT-4")
     target_link_libraries(vt4_plugin_bench PRIVATE
-        HaldenVT4Data juce::juce_audio_utils juce::juce_dsp
+        HaldenVT4Data juce::juce_audio_utils juce::juce_dsp juce::juce_cryptography
         juce::juce_recommended_config_flags)
+endif()
+
+# Moon License Maker (owner's tool) and the licensing self-test
+option(VT4_BUILD_LICENSE_TOOLS "Build the License Maker app and its test" ON)
+if(VT4_BUILD_LICENSE_TOOLS)
+    juce_add_gui_app(MoonLicenseMaker PRODUCT_NAME "Moon License Maker" COMPANY_NAME "Moon Music Label"
+                     BUNDLE_ID com.haldenaudio.licensemaker)
+    target_sources(MoonLicenseMaker PRIVATE tools/license/LicenseMaker.cpp)
+    target_compile_definitions(MoonLicenseMaker PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_APPLICATION_NAME_STRING="Moon License Maker" JUCE_APPLICATION_VERSION_STRING="1.0")
+    target_link_libraries(MoonLicenseMaker PRIVATE juce::juce_gui_basics juce::juce_cryptography juce::juce_recommended_config_flags)
+    juce_add_console_app(moon_license_test PRODUCT_NAME "moon_license_test")
+    target_sources(moon_license_test PRIVATE tools/license/license_test.cpp)
+    target_compile_definitions(moon_license_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(moon_license_test PRIVATE juce::juce_core juce::juce_cryptography juce::juce_recommended_config_flags)
 endif()

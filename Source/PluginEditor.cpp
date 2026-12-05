@@ -85,7 +85,7 @@ struct SoftwareRenderedImage final : public juce::CachedComponentImage
 #endif
 
 VT4AudioProcessorEditor::VT4AudioProcessorEditor (VT4AudioProcessor& p)
-    : AudioProcessorEditor (&p), proc (p), faceplate (p.apvts), screen (p, model), rear (p.apvts)
+    : AudioProcessorEditor (&p), proc (p), faceplate (p.apvts), screen (p, model), rear (p.apvts), licensePanel (p.licence)
 {
     const double t0 = vt4diag::nowMs();
     setLookAndFeel (&lnf);
@@ -96,6 +96,15 @@ VT4AudioProcessorEditor::VT4AudioProcessorEditor (VT4AudioProcessor& p)
     content.addAndMakeVisible (faceplate);
     content.addAndMakeVisible (screen);
     content.addChildComponent (rear);
+    content.addAndMakeVisible (licenseLine);
+    content.addChildComponent (licensePanel);
+    proc.licenceStatus = proc.licence.refresh();
+    licenseLine.setStatus (proc.licenceStatus);
+    licenseLine.onClick = [this] { licensePanel.show (proc.licenceStatus); };
+    licensePanel.onStatus = [this] (const moonlic::Status& s) { proc.licenceStatus = s; licenseLine.setStatus (s); };
+    if (proc.licenceStatus.kind == moonlic::Kind::expired)
+        juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<VT4AudioProcessorEditor> (this)]
+                                         { if (sp != nullptr) sp->licensePanel.show (sp->proc.licenceStatus); });
 
     faceplate.onRear = [this] { setRearShown (! rearShown); };
     faceplate.onScreenToggle = [this] { setScreenOpen (! screenOpen); };
@@ -172,6 +181,8 @@ void VT4AudioProcessorEditor::resized()
     faceplate.setBounds (0, 0, layout::W, layout::faceH);
     screen.setBounds (0, layout::faceH, layout::W, layout::screenH);
     rear.setBounds (0, layout::headerH + 2, layout::W, layout::stripY - layout::headerH - 6);
+    licenseLine.setBounds (158, 138, 214, 14);   // right of the SERIAL engraving
+    licensePanel.setBounds (0, 0, layout::W, h);
     proc.apvts.state.setProperty ("uiScale", (double) scale, nullptr);
 }
 

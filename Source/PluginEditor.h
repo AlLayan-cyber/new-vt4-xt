@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include "ui/LicensePanel.h"
 #include "ui/Faceplate.h"
 #include "ui/LookAndFeel.h"
 #include "ui/RearPanel.h"
@@ -117,6 +118,7 @@ class VT4AudioProcessorEditor : public juce::AudioProcessorEditor, private juce:
 {
 public:
     void setRearShown (bool shown);
+    void showLicensePanel() { licensePanel.show (proc.licenceStatus); }
     explicit VT4AudioProcessorEditor (VT4AudioProcessor&);
     ~VT4AudioProcessorEditor() override;
 
@@ -143,6 +145,8 @@ private:
     vt4ui::Faceplate faceplate;
     vt4ui::Screen screen;
     vt4ui::RearPanel rear;
+    vt4ui::LicenseLine licenseLine;
+    vt4ui::LicensePanel licensePanel;
 
     bool screenOpen = true, rearShown = false;
     bool resizeSettlePending = false;
